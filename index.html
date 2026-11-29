@@ -66,6 +66,9 @@ button:disabled{opacity:.6;cursor:wait}
 .main-table td.stick-r{background:var(--surface);z-index:1}
 .main-table th.stick-r{background:var(--header);z-index:3}
 table{width:100%;border-collapse:collapse}
+.preform{border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:6px}
+.preform .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.preform .row input,.preform .row select{flex:1 1 170px;min-width:0}
 th{background:var(--header);color:#fff;user-select:none;white-space:nowrap}
 th.sortable{cursor:pointer} th.sortable:hover{background:#374151}
 th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
@@ -785,6 +788,17 @@ function renderAdmin(){
   if(adm.plansErr && adm.tab !== 'users') html += `<p class="msg err">Billing data is not available yet (${esc(adm.plansErr)}). Run migration-billing.sql in Supabase first.</p>`;
 
   if(adm.tab === 'users'){
+    html += `<div class="preform"><strong>Create a test user</strong>
+      <span class="sub">Creates a login that works immediately (no sign-up, no confirmation mail). For testing only, not for real customers.</span>
+      <div class="row">
+        <input type="email" id="tuEmail" placeholder="name@company.com" autocomplete="off">
+        <input type="text" id="tuPass" value="${esc(adm.tuPass || (adm.tuPass = genPass()))}" autocomplete="off" title="Password (you can change it)">
+        <select id="tuCust"><option value="">Choose customer…</option><option value="__new">+ New customer…</option>${customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
+        <input type="text" id="tuNew" placeholder="New customer name" hidden>
+        <button class="small" data-act="tucreate">Create</button>
+      </div>
+      ${adm.tuDone ? `<div class="msg ok" style="margin:6px 0 0">Created: <strong>${esc(adm.tuDone.email)}</strong> with password <strong>${esc(adm.tuDone.pw)}</strong>. Give these to the tester.</div>` : ''}
+    </div>`;
     const order = {pending:0, rejected:1, approved:2};
     const users = [...adm.profiles].sort((a,b) => order[a.status]-order[b.status] || a.email.localeCompare(b.email));
     html += `<div class="table-wrap"><table><thead><tr><th>Email</th><th>Company</th><th>Role</th><th>Status</th><th>Customers</th><th></th></tr></thead><tbody>` +
@@ -850,7 +864,12 @@ async function adminCall(fn, args, okMsg){
   if(okMsg) toast(okMsg);
   return true;
 }
+function genPass(){
+  const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = new Uint32Array(12);
+  crypto.getRandomValues(a); return Array.from(a, n => c[n % c.length]).join('');
+}
 $('adminBody').addEventListener('change', async e => {
+  if(e.target.id === 'tuCust'){ $('tuNew').hidden = e.target.value !== '__new'; return; }
   const sel = e.target.closest('[data-linksel]');
   if(!sel || !sel.value) return;
   const {error} = await sb.from('customer_access').insert({user_id: sel.dataset.linksel, customer_id: sel.value});
@@ -865,7 +884,19 @@ $('adminBody').addEventListener('click', async e => {
   const act = t.dataset.act, u = t.dataset.u, c = t.dataset.c;
   const prof = adm.profiles.find(p => p.id === u);
 
-  if(act === 'unlink'){
+  if(act === 'tucreate'){
+    const em = $('tuEmail').value.trim(), pw = $('tuPass').value, cv = $('tuCust').value, nn = $('tuNew').value.trim();
+    if(!em) return toast('Enter an e-mail address');
+    if(pw.length < 8) return toast('Password must be at least 8 characters');
+    if(!cv) return toast('Choose a customer');
+    if(cv === '__new' && !nn) return toast('Enter the new customer name');
+    if(await adminCall('admin_create_test_user', {p_email: em, p_password: pw, p_customer: cv === '__new' ? null : cv, p_new_name: cv === '__new' ? nn : null}, 'Test user created')){
+      adm.tuDone = {email: em.toLowerCase(), pw}; adm.tuPass = genPass();
+      if(cv === '__new') await loadAll();
+      loadAdmin();
+    }
+  }
+  else if(act === 'unlink'){
     const {error} = await sb.from('customer_access').delete().eq('user_id', u).eq('customer_id', c);
     if(error) return fail(error, 'Unlinking failed');
     toast('Customer unlinked'); loadAdmin();
