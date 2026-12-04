@@ -57,6 +57,7 @@ button:disabled{opacity:.6;cursor:wait}
 .table-wrap{overflow-x:auto;background:var(--surface);border-radius:10px;box-shadow:var(--shadow)}
 /* big lists: scroll inside the table (header + scrollbar stay visible), Edit column stays on screen */
 .main-table{max-height:72vh;overflow:auto}
+.group-row td{background:var(--bg);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;color:var(--muted)}
 .main-table table{font-size:14px}
 .main-table th,.main-table td{padding:8px 8px}
 .main-table th{font-size:13px}
@@ -1277,9 +1278,18 @@ function render(){
     th.textContent = base + (th.dataset.sort === k ? (dir === 1 ? ' ▲' : ' ▼') : '');
   });
 
-  $('assetTable').innerHTML = rows.map(a => {
+  // keep hardware and software apart: hardware first, then software (each in the chosen sort order)
+  const isSw = a => a.kind === 'software';
+  const hw = rows.filter(a => !isSw(a)), swr = rows.filter(isSw);
+  rows = hw.concat(swr);
+  const cols = $('assetTable').closest('table').tHead.rows[0].cells.length;
+  const groupRow = (label, n) => `<tr class="group-row"><td colspan="${cols}">${label} <span class="sub" style="display:inline">(${n})</span></td></tr>`;
+  const split = hw.length && swr.length;
+
+  $('assetTable').innerHTML = rows.map((a, i) => {
     const ui = STATUS_UI[a.status];
-    return `<tr>
+    const head = split && i === 0 ? groupRow('Hardware', hw.length) : split && i === hw.length ? groupRow('Software', swr.length) : '';
+    return head + `<tr>
       <td>${esc(a.customer_name)}</td>
       <td><strong>${esc(a.hostname)}</strong>${a.kind === 'software' ? `<span class="sub">Software${a.seats ? ' · ' + a.seats + ' seats' : ''}${a.renewal_cost ? ' · ' + esc(CURRENCY) + Number(a.renewal_cost).toFixed(2) : ''}</span>` : ''}${a.notes ? `<span class="sub" title="${esc(a.notes)}">📝 ${esc(a.notes.slice(0,40))}${a.notes.length>40?'…':''}</span>`:''}</td>
       <td>${esc(a.vendor)}</td><td>${esc(a.model)}</td><td>${esc(a.serial)}</td>
