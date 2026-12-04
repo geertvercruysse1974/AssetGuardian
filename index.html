@@ -205,8 +205,8 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
     <h3 class="sec">Stay in control, without the effort</h3>
     <p class="sec-sub">Three things AssetGuardian does for you.</p>
     <div class="lp-grid">
-      <div class="lp-card"><h4>Avoid unexpected contract renewals</h4><p>See which warranties and service contracts end soon, long before they do. No more surprise invoices or rushed renewals at the last minute.</p></div>
-      <div class="lp-card"><h4>Avoid unsupported systems</h4><p>Spot equipment that is no longer covered, so nothing critical runs without support when something breaks.</p></div>
+      <div class="lp-card"><h4>Avoid unexpected contract renewals</h4><p>See which warranties, service contracts and software licences end soon, long before they do. No more surprise invoices or rushed renewals at the last minute.</p></div>
+      <div class="lp-card"><h4>Avoid unsupported systems</h4><p>Spot equipment and software that is no longer covered, so nothing critical runs without support when something breaks.</p></div>
       <div class="lp-card"><h4>Save time</h4><p>Everything in one place instead of scattered spreadsheets and emails. Import your list in minutes and get a ready-made report for your manager or your customers.</p></div>
     </div>
     <h3 class="sec" style="margin-top:36px">Simple to use</h3>
@@ -344,7 +344,8 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
   <div class="chips" id="chips"></div>
 
   <div class="toolbar">
-    <input class="search" type="search" id="search" placeholder="Search hostname, model, serial, location, owner…">
+    <input class="search" type="search" id="search" placeholder="Search name, model, serial, location, owner…">
+    <select id="kindFilter"><option value="">Hardware &amp; software</option><option value="hardware">Hardware only</option><option value="software">Software only</option></select>
     <select id="vendorFilter"><option value="">All vendors</option></select>
     <label for="threshold" style="font-weight:normal">Warning window:</label>
     <select id="threshold">
@@ -366,7 +367,7 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
     <table>
       <thead><tr>
         <th class="sortable" data-sort="customer_name">Customer</th>
-        <th class="sortable" data-sort="hostname">Hostname</th>
+        <th class="sortable" data-sort="hostname">Name</th>
         <th class="sortable" data-sort="vendor">Vendor</th>
         <th class="sortable" data-sort="model">Model</th>
         <th class="sortable" data-sort="serial">Serial</th>
@@ -391,19 +392,23 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
         <label for="customer">Customer *</label>
         <select id="customer" required></select>
       </div>
-      <div><label for="hostname">Hostname *</label><input type="text" id="hostname" required></div>
+      <div class="full"><label for="kind">Type</label>
+        <select id="kind"><option value="hardware">Hardware (server, storage, network…)</option><option value="software">Software (licence, subscription)</option></select></div>
+      <div><label for="hostname" id="lbl_hostname">Hostname *</label><input type="text" id="hostname" required></div>
       <div>
         <label for="vendor">Vendor</label>
-        <select id="vendor"><option>Dell</option><option>HPE</option><option>NetApp</option><option>VMware</option><option>Veeam</option><option>Other</option></select>
+        <select id="vendor"><option>Dell</option><option>HPE</option><option>Microsoft</option><option>NetApp</option><option>VMware</option><option>Veeam</option><option>Other</option></select>
       </div>
-      <div><label for="model">Model</label><input type="text" id="model"></div>
-      <div><label for="serial">Serial number</label><input type="text" id="serial"></div>
+      <div><label for="model" id="lbl_model">Model</label><input type="text" id="model"></div>
+      <div><label for="serial" id="lbl_serial">Serial number</label><input type="text" id="serial"></div>
       <div class="full warn" id="dupWarn">Note: this serial number already exists for this customer.</div>
+      <div class="sw-only"><label for="seats">Number of licences / seats</label><input type="number" id="seats" min="0" step="1"></div>
+      <div class="sw-only"><label for="renewal_cost">Renewal cost (&euro;, optional)</label><input type="number" id="renewal_cost" min="0" step="0.01"></div>
       <div><label for="location">Location</label><input type="text" id="location" placeholder="e.g. DC1 – Rack 12"></div>
       <div><label for="owner">Owner / contact</label><input type="text" id="owner"></div>
-      <div><label for="warranty">Warranty end date *</label><input type="date" id="warranty" required></div>
-      <div><label for="contract_end">Service contract end date</label><input type="date" id="contract_end"></div>
-      <div><label for="contract_type">Service contract type</label><input type="text" id="contract_type" placeholder="e.g. ProSupport, Foundation Care"></div>
+      <div><label for="warranty" id="lbl_warranty">Warranty end date *</label><input type="date" id="warranty" required></div>
+      <div><label for="contract_end" id="lbl_contract_end">Service contract end date</label><input type="date" id="contract_end"></div>
+      <div><label for="contract_type" id="lbl_contract_type">Service contract type</label><input type="text" id="contract_type" placeholder="e.g. ProSupport, Foundation Care"></div>
       <div><label for="contract_number">Contract number</label><input type="text" id="contract_number"></div>
       <div class="full"><label for="notes">Notes</label><textarea id="notes" rows="3" placeholder="Renewal status, quote number, …"></textarea></div>
     </div>
@@ -1072,7 +1077,7 @@ function makeReport(){
 
   // --- detail tables ---
   const cols = ['Customer','Hostname','Vendor / model','Serial','Warranty','Contract','Covered until','Days'];
-  const row = (a, overdue) => [a.customer_name, a.hostname, `${a.vendor || ''} ${a.model || ''}`.trim(), a.serial || '-', fmtDate(a.warranty), a.contract_end ? fmtDate(a.contract_end) : '-', fmtDate(a.covered_until), overdue ? `${-a.days} overdue` : String(a.days)];
+  const row = (a, overdue) => [a.customer_name, a.kind === 'software' ? `${a.hostname} (software)` : a.hostname, `${a.vendor || ''} ${a.model || ''}`.trim(), a.serial || '-', fmtDate(a.warranty), a.contract_end ? fmtDate(a.contract_end) : '-', fmtDate(a.covered_until), overdue ? `${-a.days} overdue` : String(a.days)];
   heading(`Expiring within ${th} days (${exp.length})`);
   if(exp.length) table(cols, exp.slice().sort(byDate).map(a => row(a, false)), {headStyles:{fillColor: ORANGE, textColor: 255}});
   else { doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUTED); doc.text('Nothing expires within this window.', M, y + 10); y += 30; }
@@ -1151,7 +1156,7 @@ function renderLegal(){
     <h3>2. What data do we process?</h3>
     <ul>
       <li><strong>Account:</strong> email address, company name and your (hashed) password.</li>
-      <li><strong>Asset data you enter yourself:</strong> hostname, vendor, model, serial number, location, contact person, warranty and contract details, and notes.</li>
+      <li><strong>Asset data you enter yourself:</strong> hostname or product name, vendor, model, serial number or licence ID, location, contact person, warranty, licence and contract details, and notes.</li>
       <li><strong>Change history:</strong> who added, changed or deleted which asset and when (email address and time).</li>
     </ul>
     <p>Do not enter passwords, access keys or other sensitive data, not even in the notes field.</p>
@@ -1256,6 +1261,7 @@ function render(){
   let rows = scope.filter(a =>
     (state.filter === 'all' || a.status === state.filter) &&
     (!vf.value || a.vendor === vf.value) &&
+    (!$('kindFilter').value || (a.kind || 'hardware') === $('kindFilter').value) &&
     (!q || [a.customer_name,a.hostname,a.vendor,a.model,a.serial,a.location,a.owner,a.notes,a.contract_type,a.contract_number].join(' ').toLowerCase().includes(q)));
 
   const k = state.sortKey, dir = state.sortDir;
@@ -1275,12 +1281,12 @@ function render(){
     const ui = STATUS_UI[a.status];
     return `<tr>
       <td>${esc(a.customer_name)}</td>
-      <td><strong>${esc(a.hostname)}</strong>${a.notes ? `<span class="sub" title="${esc(a.notes)}">📝 ${esc(a.notes.slice(0,40))}${a.notes.length>40?'…':''}</span>`:''}</td>
+      <td><strong>${esc(a.hostname)}</strong>${a.kind === 'software' ? `<span class="sub">Software${a.seats ? ' · ' + a.seats + ' seats' : ''}${a.renewal_cost ? ' · ' + esc(CURRENCY) + Number(a.renewal_cost).toFixed(2) : ''}</span>` : ''}${a.notes ? `<span class="sub" title="${esc(a.notes)}">📝 ${esc(a.notes.slice(0,40))}${a.notes.length>40?'…':''}</span>`:''}</td>
       <td>${esc(a.vendor)}</td><td>${esc(a.model)}</td><td>${esc(a.serial)}</td>
       <td>${esc(a.location) || '—'}${a.owner ? `<span class="sub">${esc(a.owner)}</span>` : ''}</td>
       <td class="num">${fmtDate(a.warranty)}</td>
       <td class="num">${a.contract_end ? fmtDate(a.contract_end) : '—'}${(a.contract_type || a.contract_number) ? `<span class="sub">${esc([a.contract_type, a.contract_number].filter(Boolean).join(' · '))}</span>` : ''}</td>
-      <td class="num ${ui.css}">${remaining(a.days)}<span class="sub">via ${a.via === 'contract' ? 'contract' : 'warranty'}</span></td>
+      <td class="num ${ui.css}">${remaining(a.days)}<span class="sub">via ${a.via === 'contract' ? (a.kind === 'software' ? 'support' : 'contract') : (a.kind === 'software' ? 'licence' : 'warranty')}</span></td>
       <td><span class="status ${ui.css}">${ui.label}</span></td>
       <td class="actions stick-r">
         <button class="small secondary" data-hist="${esc(a.id)}" title="History">⟲</button>
@@ -1403,7 +1409,20 @@ $('custBtn').onclick = async () => {
 
 /* ---------- asset dialog ---------- */
 const dlg = $('dialog');
-const F = ['hostname','vendor','model','serial','location','owner','warranty','contract_end','contract_type','contract_number','notes'];
+const F = ['kind','hostname','vendor','model','serial','location','owner','warranty','contract_end','contract_type','contract_number','notes','seats','renewal_cost'];
+function applyKind(){
+  const sw = $('kind').value === 'software';
+  document.querySelectorAll('.sw-only').forEach(el => el.style.display = sw ? '' : 'none');
+  $('lbl_hostname').textContent = sw ? 'Product name *' : 'Hostname *';
+  $('lbl_model').textContent = sw ? 'Edition / version' : 'Model';
+  $('lbl_serial').textContent = sw ? 'Licence / subscription ID' : 'Serial number';
+  $('lbl_warranty').textContent = sw ? 'Licence / subscription end date *' : 'Warranty end date *';
+  $('lbl_contract_end').textContent = sw ? 'Maintenance / support end date (optional)' : 'Service contract end date';
+  $('lbl_contract_type').textContent = sw ? 'Agreement type' : 'Service contract type';
+  $('hostname').placeholder = sw ? 'e.g. Microsoft 365 Business Premium' : '';
+  $('dialogTitle').textContent = (state.editId ? 'Edit ' : 'Add ') + (sw ? 'software' : 'asset');
+}
+$('kind').addEventListener('change', applyKind);
 
 function openDialog(id){
   const usable = customers.filter(c => me.role === 'admin' || billingInfo(c).state !== 'expired');
@@ -1413,9 +1432,9 @@ function openDialog(id){
   $('dialogTitle').textContent = a ? 'Edit asset' : 'Add asset';
   $('customer').innerHTML = usable.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('customer').value = a ? a.customer_id : (usable.some(c => c.id === state.customer) ? state.customer : usable[0].id);
-  F.forEach(f => $(f).value = a ? (a[f] ?? '') : (f === 'vendor' ? 'Dell' : ''));
+  F.forEach(f => $(f).value = a ? (a[f] ?? '') : (f === 'vendor' ? 'Dell' : f === 'kind' ? 'hardware' : ''));
   if(a && ![...$('vendor').options].some(o => o.value === a.vendor)) $('vendor').add(new Option(a.vendor, a.vendor)), $('vendor').value = a.vendor;
-  checkDup(); dlg.showModal(); $('hostname').focus();
+  applyKind(); checkDup(); dlg.showModal(); $('hostname').focus();
 }
 function checkDup(){
   const s = $('serial').value.trim().toLowerCase(), c = $('customer').value;
@@ -1425,6 +1444,7 @@ function checkDup(){
 $('serial').addEventListener('input', checkDup);
 $('customer').addEventListener('change', checkDup);
 $('addBtn').onclick = () => openDialog();
+$('kindFilter').addEventListener('change', render);
 $('cancelBtn').onclick = () => dlg.close();
 
 $('assetForm').addEventListener('submit', async e => {
@@ -1432,6 +1452,9 @@ $('assetForm').addEventListener('submit', async e => {
   const rec = {customer_id: $('customer').value};
   F.forEach(f => rec[f] = $(f).value.trim());
   if(!rec.contract_end) rec.contract_end = null;   // empty date must be NULL, not ''
+  const sw = rec.kind === 'software';
+  rec.seats = sw && rec.seats !== '' ? parseInt(rec.seats, 10) : null;
+  rec.renewal_cost = sw && rec.renewal_cost !== '' ? Number(rec.renewal_cost) : null;
   $('saveBtn').disabled = true;
   try {
     if(state.editId){
@@ -1471,7 +1494,7 @@ async function showHistory(id){
   $('histDialog').showModal();
   const {data, error} = await sb.from('audit_log').select('*').eq('asset_id', id).order('at', {ascending:false}).limit(50);
   if(error){ $('histLog').textContent = 'Could not load history.'; return; }
-  const labels = {customer_id:'customer',hostname:'hostname',vendor:'vendor',model:'model',serial:'serial',location:'location',owner:'owner',warranty:'warranty',contract_end:'contract until',contract_type:'contract type',contract_number:'contract no.',notes:'notes'};
+  const labels = {customer_id:'customer',hostname:'hostname',vendor:'vendor',model:'model',serial:'serial',location:'location',owner:'owner',warranty:'warranty',contract_end:'contract until',contract_type:'contract type',contract_number:'contract no.',notes:'notes',kind:'type',seats:'seats',renewal_cost:'renewal cost'};
   $('histLog').innerHTML = data.map(r => {
     let what = r.action === 'insert' ? 'created' : r.action === 'delete' ? 'deleted' : '';
     if(r.action === 'update'){
@@ -1486,12 +1509,12 @@ async function showHistory(id){
 $('histClose').onclick = () => $('histDialog').close();
 
 /* ---------- CSV ---------- */
-const CSV_COLS = ['customer','hostname','vendor','model','serial','location','owner','warranty','contract_end','contract_type','contract_number','notes'];
+const CSV_COLS = ['customer','hostname','vendor','model','serial','location','owner','warranty','contract_end','contract_type','contract_number','notes','kind','seats','renewal_cost'];
 const csvCell = v => { v = String(v ?? ''); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; };
 
 $('exportBtn').onclick = () => {
   const rows = enriched().filter(a => !state.customer || a.customer_id === state.customer);
-  const lines = [CSV_COLS.join(';')].concat(rows.map(a => CSV_COLS.map(c => csvCell(c === 'customer' ? a.customer_name : a[c])).join(';')));
+  const lines = [CSV_COLS.map(c => c === 'kind' ? 'type' : c).join(';')].concat(rows.map(a => CSV_COLS.map(c => csvCell(c === 'customer' ? a.customer_name : a[c])).join(';')));
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
   const link = document.createElement('a');
   const suffix = state.customer ? '-' + custName(state.customer).replace(/[^\w-]+/g,'_') : '';
@@ -1538,8 +1561,11 @@ $('importFile').addEventListener('change', async e => {
   try {
     for(const r of rows.slice(1)){
       const rec = {};
-      head.forEach((h,i) => { const k = h === 'klant' ? 'customer' : h; if(CSV_COLS.includes(k)) rec[k] = (r[i] || '').trim(); });
+      head.forEach((h,i) => { const k = h === 'klant' ? 'customer' : h === 'type' ? 'kind' : h; if(CSV_COLS.includes(k)) rec[k] = (r[i] || '').trim(); });
       rec.warranty = normDate(rec.warranty);
+      if('kind' in rec) rec.kind = /^s/i.test(rec.kind) ? 'software' : 'hardware';
+      if('seats' in rec){ const n = parseInt(rec.seats, 10); rec.seats = isNaN(n) ? null : n; }
+      if('renewal_cost' in rec){ const n = Number(String(rec.renewal_cost).replace(',', '.')); rec.renewal_cost = rec.renewal_cost === '' || isNaN(n) ? null : n; }
       if('contract_end' in rec) rec.contract_end = normDate(rec.contract_end) || null;
       if(!rec.hostname || !rec.warranty){ skipped++; continue; }
 
