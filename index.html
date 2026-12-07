@@ -58,6 +58,7 @@ button:disabled{opacity:.6;cursor:wait}
 .table-wrap{overflow-x:auto;background:var(--surface);border-radius:10px;box-shadow:var(--shadow)}
 /* big lists: scroll inside the table (header + scrollbar stay visible), Edit column stays on screen */
 .main-table{max-height:72vh;overflow:auto}
+.renew-strip{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;margin:0 0 12px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px}
 .group-row td{background:var(--bg);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;color:var(--muted)}
 .main-table table{font-size:14px}
 .main-table th,.main-table td{padding:8px 8px}
@@ -345,6 +346,7 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
   </div>
 
   <div class="chips" id="chips"></div>
+  <div id="renewStrip" class="renew-strip" hidden></div>
 
   <div class="toolbar">
     <input class="search" type="search" id="search" placeholder="Search name, model, serial, location, owner…">
@@ -377,6 +379,7 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
         <th class="sortable" data-sort="location">Location</th>
         <th class="sortable" data-sort="warranty">Warranty</th>
         <th class="sortable" data-sort="contract_end">Contract</th>
+        <th class="sortable" data-sort="renewal_cost">Renewal</th>
         <th class="sortable" data-sort="days">Left</th>
         <th>Status</th><th class="stick-r"></th>
       </tr></thead>
@@ -406,7 +409,7 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
       <div><label for="serial" id="lbl_serial">Serial number</label><input type="text" id="serial"></div>
       <div class="full warn" id="dupWarn">Note: this serial number already exists for this customer.</div>
       <div class="sw-only"><label for="seats">Number of licences / seats</label><input type="number" id="seats" min="0" step="1"></div>
-      <div class="sw-only"><label for="renewal_cost">Renewal cost (&euro;, optional)</label><input type="number" id="renewal_cost" min="0" step="0.01"></div>
+      <div><label for="renewal_cost">Renewal cost (&euro;, optional)</label><input type="number" id="renewal_cost" min="0" step="0.01" placeholder="what the next renewal will cost"></div>
       <div><label for="location">Location</label><input type="text" id="location" placeholder="e.g. DC1 – Rack 12"></div>
       <div><label for="owner">Owner / contact</label><input type="text" id="owner"></div>
       <div><label for="warranty" id="lbl_warranty">Warranty end date *</label><input type="date" id="warranty" required></div>
@@ -1079,14 +1082,17 @@ function makeReport(){
     {columnStyles: {1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}});
 
   // --- detail tables ---
-  const cols = ['Customer','Name','Vendor / model','Serial / ID','Warranty / licence','Contract / support','Covered until','Days'];
-  const row = (a, overdue) => [a.customer_name, a.kind === 'software' ? `${a.hostname} (software)` : a.hostname, `${a.vendor || ''} ${a.model || ''}`.trim(), a.serial || '-', fmtDate(a.warranty), a.contract_end ? fmtDate(a.contract_end) : '-', fmtDate(a.covered_until), overdue ? `${-a.days} overdue` : String(a.days)];
+  const cols = ['Customer','Name','Vendor / model','Serial / ID','Warranty / licence','Contract / support','Covered until','Days','Renewal'];
+  const eur = v => 'EUR ' + Number(v).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const sumCost = list => list.reduce((t, a) => t + (Number(a.renewal_cost) || 0), 0);
+  const costLine = list => { const t = sumCost(list); if(!t) return; y -= 12; doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...DARK); doc.text(`Total renewal cost: ${eur(t)}`, M, y); y += 22; };
+  const row = (a, overdue) => [a.customer_name, a.kind === 'software' ? `${a.hostname} (software)` : a.hostname, `${a.vendor || ''} ${a.model || ''}`.trim(), a.serial || '-', fmtDate(a.warranty), a.contract_end ? fmtDate(a.contract_end) : '-', fmtDate(a.covered_until), overdue ? `${-a.days} overdue` : String(a.days), a.renewal_cost ? eur(a.renewal_cost) : '-'];
   heading(`Expiring within ${th} days (${exp.length})`);
-  if(exp.length) table(cols, exp.slice().sort(byDate).map(a => row(a, false)), {headStyles:{fillColor: ORANGE, textColor: 255}});
+  if(exp.length) { table(cols, exp.slice().sort(byDate).map(a => row(a, false)), {headStyles:{fillColor: ORANGE, textColor: 255}}); costLine(exp); }
   else { doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUTED); doc.text('Nothing expires within this window.', M, y + 10); y += 30; }
 
   heading(`Expired (${ex.length})`);
-  if(ex.length) table(cols, ex.slice().sort(byDate).map(a => row(a, true)), {headStyles:{fillColor: RED, textColor: 255}});
+  if(ex.length) { table(cols, ex.slice().sort(byDate).map(a => row(a, true)), {headStyles:{fillColor: RED, textColor: 255}}); costLine(ex); }
   else { doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUTED); doc.text('No expired assets.', M, y + 10); y += 30; }
 
   // --- footer on every page ---
@@ -1244,6 +1250,15 @@ function render(){
   $('noContract').textContent = scope.filter(a => a.kind !== 'software' && !a.contract_end).length;
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.filter === state.filter));
 
+  // renewal money: what falls due within the warning window, and what is already expired
+  const money2 = v => CURRENCY + Number(v).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const cost = a => Number(a.renewal_cost) || 0;
+  const dueNow = scope.filter(a => a.status === 'expiring' && cost(a) > 0), lapsed = scope.filter(a => a.status === 'expired' && cost(a) > 0);
+  const strip = $('renewStrip'), parts = [];
+  if(dueNow.length) parts.push(`<span>Renewals due within ${settings.threshold} days: <b>${money2(dueNow.reduce((t, a) => t + cost(a), 0))}</b> (${dueNow.length} item${dueNow.length === 1 ? '' : 's'})</span>`);
+  if(lapsed.length) parts.push(`<span class="red">Already expired: <b>${money2(lapsed.reduce((t, a) => t + cost(a), 0))}</b> (${lapsed.length})</span>`);
+  strip.innerHTML = parts.join(''); strip.hidden = !parts.length;
+
   // per-customer chips
   $('chips').innerHTML =
     `<button class="chip ${state.customer===''?'active':''}" data-cust="">All customers · ${customers.length} customer${customers.length===1?'':'s'} · ${all.length} asset${all.length===1?'':'s'}</button>` +
@@ -1271,6 +1286,7 @@ function render(){
   rows.sort((a,b) => {
     let x = a[k], y = b[k];
     if(k === 'days'){ x = a.days ?? 1e9; y = b.days ?? 1e9; }
+    if(k === 'renewal_cost'){ x = Number(a.renewal_cost) || 0; y = Number(b.renewal_cost) || 0; }
     if(k === 'contract_end'){ x = a.contract_end || '9999-12-31'; y = b.contract_end || '9999-12-31'; }
     if(typeof x === 'string') return x.localeCompare(y, 'en', {numeric:true}) * dir;
     return (x - y) * dir;
@@ -1293,11 +1309,12 @@ function render(){
     const head = split && i === 0 ? groupRow('Hardware', hw.length) : split && i === hw.length ? groupRow('Software', swr.length) : '';
     return head + `<tr>
       <td>${esc(a.customer_name)}</td>
-      <td><strong>${esc(a.hostname)}</strong>${a.kind === 'software' ? `<span class="sub">Software${a.seats ? ' · ' + a.seats + ' seats' : ''}${a.renewal_cost ? ' · ' + esc(CURRENCY) + Number(a.renewal_cost).toFixed(2) : ''}</span>` : ''}${a.notes ? `<span class="sub" title="${esc(a.notes)}">📝 ${esc(a.notes.slice(0,40))}${a.notes.length>40?'…':''}</span>`:''}</td>
+      <td><strong>${esc(a.hostname)}</strong>${a.kind === 'software' ? `<span class="sub">Software${a.seats ? ' · ' + a.seats + ' seats' : ''}</span>` : ''}${a.notes ? `<span class="sub" title="${esc(a.notes)}">📝 ${esc(a.notes.slice(0,40))}${a.notes.length>40?'…':''}</span>`:''}</td>
       <td>${esc(a.vendor)}</td><td>${esc(a.model)}</td><td>${esc(a.serial)}</td>
       <td>${esc(a.location) || '—'}${a.owner ? `<span class="sub">${esc(a.owner)}</span>` : ''}</td>
       <td class="num">${fmtDate(a.warranty)}</td>
       <td class="num">${a.contract_end ? fmtDate(a.contract_end) : '—'}${(a.contract_type || a.contract_number) ? `<span class="sub">${esc([a.contract_type, a.contract_number].filter(Boolean).join(' · '))}</span>` : ''}</td>
+      <td class="num">${a.renewal_cost ? esc(CURRENCY) + Number(a.renewal_cost).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2}) : '—'}</td>
       <td class="num ${ui.css}">${remaining(a.days)}<span class="sub">via ${a.via === 'contract' ? (a.kind === 'software' ? 'support' : 'contract') : (a.kind === 'software' ? 'licence' : 'warranty')}</span></td>
       <td><span class="status ${ui.css}">${ui.label}</span></td>
       <td class="actions stick-r">
@@ -1466,7 +1483,7 @@ $('assetForm').addEventListener('submit', async e => {
   if(!rec.contract_end) rec.contract_end = null;   // empty date must be NULL, not ''
   const sw = rec.kind === 'software';
   rec.seats = sw && rec.seats !== '' ? parseInt(rec.seats, 10) : null;
-  rec.renewal_cost = sw && rec.renewal_cost !== '' ? Number(rec.renewal_cost) : null;
+  rec.renewal_cost = rec.renewal_cost !== '' ? Number(rec.renewal_cost) : null;
   $('saveBtn').disabled = true;
   try {
     if(state.editId){
