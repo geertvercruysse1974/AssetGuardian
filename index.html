@@ -41,9 +41,10 @@ header .who{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:
 .chip:hover{background:var(--bg)} .chip.active{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
 .chip b{font-weight:bold}
 
-.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:15px}
-.toolbar input,.toolbar select{padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}
-.toolbar .search{flex:1;min-width:200px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:15px}
+.toolbar>button,.toolbar>.btn{padding:9px 11px;font-size:14px;white-space:nowrap}
+.toolbar input,.toolbar select{font-size:14px;padding:9px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}
+.toolbar .search{flex:1;min-width:90px}
 .spacer{flex:1}
 
 button,.btn{background:var(--primary);color:#fff;border:none;padding:10px 16px;border-radius:6px;cursor:pointer;font:inherit;display:inline-block}
@@ -347,9 +348,9 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
 
   <div class="toolbar">
     <input class="search" type="search" id="search" placeholder="Search name, model, serial, location, owner…">
-    <select id="kindFilter"><option value="">Hardware &amp; software</option><option value="hardware">Hardware only</option><option value="software">Software only</option></select>
+    <select id="kindFilter"><option value="">All types</option><option value="hardware">Hardware</option><option value="software">Software</option></select>
     <select id="vendorFilter"><option value="">All vendors</option></select>
-    <label for="threshold" style="font-weight:normal">Warning window:</label>
+    <label for="threshold" style="font-weight:normal">Warn:</label>
     <select id="threshold">
       <option value="30">30 days</option><option value="60">60 days</option>
       <option value="90" selected>90 days</option><option value="180">180 days</option>
@@ -358,9 +359,9 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
     <span class="spacer"></span>
     <button id="addBtn">+ Add asset</button>
     <button class="secondary" id="custBtn" hidden>+ Customer</button>
-    <button class="secondary" id="exportBtn">Export CSV</button>
+    <button class="secondary" id="exportBtn" title="Export as CSV file">Export</button>
     <button class="secondary" id="reportBtn">Report (PDF)</button>
-    <label class="btn secondary" style="font-weight:normal">Import CSV
+    <label class="btn secondary" style="font-weight:normal" title="Import from CSV file">Import
       <input type="file" id="importFile" accept=".csv,text/csv" hidden>
     </label>
   </div>
