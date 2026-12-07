@@ -59,6 +59,10 @@ button:disabled{opacity:.6;cursor:wait}
 /* big lists: scroll inside the table (header + scrollbar stay visible), Edit column stays on screen */
 .main-table{max-height:72vh;overflow:auto}
 .renew-strip{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;margin:0 0 12px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px}
+.renew-cal{background:var(--surface);border:1px solid var(--border);border-radius:6px;margin:0 0 12px;padding:8px 12px;font-size:14px}
+.renew-cal summary{cursor:pointer;font-weight:600}
+.renew-cal table{margin-top:8px;font-size:13px}
+.renew-cal td,.renew-cal th{padding:5px 8px}
 .group-row td{background:var(--bg);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;color:var(--muted)}
 .main-table table{font-size:14px}
 .main-table th,.main-table td{padding:8px 8px}
@@ -347,6 +351,7 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
 
   <div class="chips" id="chips"></div>
   <div id="renewStrip" class="renew-strip" hidden></div>
+  <details id="renewCal" class="renew-cal" hidden></details>
 
   <div class="toolbar">
     <input class="search" type="search" id="search" placeholder="Search name, model, serial, location, owner…">
@@ -1253,11 +1258,34 @@ function render(){
   // renewal money: what falls due within the warning window, and what is already expired
   const money2 = v => CURRENCY + Number(v).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2});
   const cost = a => Number(a.renewal_cost) || 0;
-  const dueNow = scope.filter(a => a.status === 'expiring' && cost(a) > 0), lapsed = scope.filter(a => a.status === 'expired' && cost(a) > 0);
+  const dueNow = scope.filter(a => a.status === 'expiring'), lapsed = scope.filter(a => a.status === 'expired');
+  const sum = l => l.reduce((t, a) => t + cost(a), 0);
+  const part = (label, l, css) => `<span class="${css}">${label}: <b>${l.length} item${l.length === 1 ? '' : 's'}</b>${sum(l) ? ' &middot; ' + money2(sum(l)) : ''}</span>`;
   const strip = $('renewStrip'), parts = [];
-  if(dueNow.length) parts.push(`<span>Renewals due within ${settings.threshold} days: <b>${money2(dueNow.reduce((t, a) => t + cost(a), 0))}</b> (${dueNow.length} item${dueNow.length === 1 ? '' : 's'})</span>`);
-  if(lapsed.length) parts.push(`<span class="red">Already expired: <b>${money2(lapsed.reduce((t, a) => t + cost(a), 0))}</b> (${lapsed.length})</span>`);
+  if(dueNow.length) parts.push(part(`Expiring within ${settings.threshold} days`, dueNow, 'orange'));
+  if(lapsed.length) parts.push(part('Already expired', lapsed, 'red'));
   strip.innerHTML = parts.join(''); strip.hidden = !parts.length;
+
+  // renewal calendar: expired + the next 12 months, with number of items, cost and names
+  const cal = $('renewCal'), groups = new Map();
+  scope.forEach(a => {
+    if(!a.covered_until) return;
+    const key = a.days < 0 ? '0-expired' : a.days <= 365 ? '1-' + a.covered_until.slice(0, 7) : null;
+    if(key) (groups.get(key) || groups.set(key, []).get(key)).push(a);
+  });
+  const mName = k => { const [y, m] = k.slice(2).split('-'); return new Date(+y, +m - 1, 1).toLocaleString('en-GB', {month:'long', year:'numeric'}); };
+  cal.hidden = !groups.size;
+  if(groups.size){
+    const open = cal.open;
+    cal.innerHTML = `<summary>Renewal calendar <span class="sub" style="display:inline">(expired and the next 12 months)</span></summary>
+      <table><thead><tr><th>When</th><th>Items</th><th>Renewal cost</th><th>What</th></tr></thead><tbody>` +
+      [...groups.keys()].sort().map(k => {
+        const l = groups.get(k).sort((x, y) => x.covered_until.localeCompare(y.covered_until));
+        const names = l.slice(0, 6).map(a => esc(a.hostname)).join(', ') + (l.length > 6 ? ` +${l.length - 6} more` : '');
+        return `<tr class="${k === '0-expired' ? 'red' : ''}"><td><b>${k === '0-expired' ? 'Expired' : mName(k)}</b></td><td class="num">${l.length}</td><td class="num">${sum(l) ? money2(sum(l)) : '—'}</td><td>${names}</td></tr>`;
+      }).join('') + '</tbody></table>';
+    cal.open = open;
+  }
 
   // per-customer chips
   $('chips').innerHTML =
