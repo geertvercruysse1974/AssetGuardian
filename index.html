@@ -331,16 +331,16 @@ dialog input,dialog select,dialog textarea{width:100%;padding:10px;margin:5px 0 
 
   <div class="cards">
     <button class="card active" data-filter="all"><h2 id="totalAssets">0</h2><p>Assets</p>
-      <div class="split"><span>Without service contract</span><b id="noContract">0</b></div></button>
+      <div class="split"><span>Hardware without contract</span><b id="noContract">0</b></div></button>
     <button class="card" data-filter="supported"><h2 class="green" id="supported">0</h2><p>Covered</p>
-      <div class="split"><span>Warranty</span><b id="supportedW">0</b></div>
-      <div class="split"><span>Service contract</span><b id="supportedC">0</b></div></button>
+      <div class="split"><span>Warranty / licence</span><b id="supportedW">0</b></div>
+      <div class="split"><span>Contract / support</span><b id="supportedC">0</b></div></button>
     <button class="card" data-filter="expiring"><h2 class="orange" id="expiring">0</h2><p id="expiringLabel">Expires within 90 days</p>
-      <div class="split"><span>Warranty</span><b id="expiringW">0</b></div>
-      <div class="split"><span>Service contract</span><b id="expiringC">0</b></div></button>
+      <div class="split"><span>Warranty / licence</span><b id="expiringW">0</b></div>
+      <div class="split"><span>Contract / support</span><b id="expiringC">0</b></div></button>
     <button class="card" data-filter="expired"><h2 class="red" id="expired">0</h2><p>Expired</p>
-      <div class="split"><span>Warranty</span><b id="expiredW">0</b></div>
-      <div class="split"><span>Service contract</span><b id="expiredC">0</b></div></button>
+      <div class="split"><span>Warranty / licence</span><b id="expiredW">0</b></div>
+      <div class="split"><span>Contract / support</span><b id="expiredC">0</b></div></button>
   </div>
 
   <div class="chips" id="chips"></div>
@@ -1020,9 +1020,9 @@ function makeReport(){
     });
   }
   y += 12 + 14;
-  const noContract = scope.filter(a => !a.contract_end).length;
+  const noContract = scope.filter(a => a.kind !== 'software' && !a.contract_end).length;
   doc.setTextColor(...MUTED); doc.setFontSize(9);
-  doc.text(`${scope.length ? Math.round(100*sup.length/scope.length) : 0}% of assets are covered beyond the ${th}-day warning window. ${noContract} asset${noContract===1?' has':'s have'} no service contract (warranty only). Coverage = the later of warranty end and service contract end.`, M, y, {maxWidth: W - 2*M});
+  doc.text(`${scope.length ? Math.round(100*sup.length/scope.length) : 0}% of assets are covered beyond the ${th}-day warning window. ${noContract} hardware item${noContract===1?' has':'s have'} no service contract (warranty only). Coverage = the later of warranty or licence end and service contract or support end.`, M, y, {maxWidth: W - 2*M});
   y += 30;
 
   const heading = (text) => {
@@ -1078,7 +1078,7 @@ function makeReport(){
     {columnStyles: {1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}});
 
   // --- detail tables ---
-  const cols = ['Customer','Hostname','Vendor / model','Serial','Warranty','Contract','Covered until','Days'];
+  const cols = ['Customer','Name','Vendor / model','Serial / ID','Warranty / licence','Contract / support','Covered until','Days'];
   const row = (a, overdue) => [a.customer_name, a.kind === 'software' ? `${a.hostname} (software)` : a.hostname, `${a.vendor || ''} ${a.model || ''}`.trim(), a.serial || '-', fmtDate(a.warranty), a.contract_end ? fmtDate(a.contract_end) : '-', fmtDate(a.covered_until), overdue ? `${-a.days} overdue` : String(a.days)];
   heading(`Expiring within ${th} days (${exp.length})`);
   if(exp.length) table(cols, exp.slice().sort(byDate).map(a => row(a, false)), {headStyles:{fillColor: ORANGE, textColor: 255}});
@@ -1163,7 +1163,7 @@ function renderLegal(){
     </ul>
     <p>Do not enter passwords, access keys or other sensitive data, not even in the notes field.</p>
     <h3>3. What do we use it for?</h3>
-    <p>To give you access to the tracker, to keep track of your assets and their warranty and contract status, to review your request, to secure the system and to be able to trace changes. Legal basis: performance of the agreement with you or your organisation, and our legitimate interest in keeping the service secure and reliable.</p>
+    <p>To give you access to the tracker, to keep track of your assets and software licences and their warranty, licence and contract status, to review your request, to secure the system and to be able to trace changes. Legal basis: performance of the agreement with you or your organisation, and our legitimate interest in keeping the service secure and reliable.</p>
     <h3>4. Who can see your data?</h3>
     <p>Users of your organisation only see the data of their own organisation. Administrators of ${co} can see all data. We do not sell your data and do not use it for advertising.</p>
     <h3>5. Processors and retention</h3>
@@ -1240,7 +1240,7 @@ function render(){
     $(id + 'W').textContent = scope.filter(a => bucket(a.warranty, st)).length;
     $(id + 'C').textContent = scope.filter(a => bucket(a.contract_end, st)).length;
   });
-  $('noContract').textContent = scope.filter(a => !a.contract_end).length;
+  $('noContract').textContent = scope.filter(a => a.kind !== 'software' && !a.contract_end).length;
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.filter === state.filter));
 
   // per-customer chips
