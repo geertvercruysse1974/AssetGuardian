@@ -1355,7 +1355,7 @@ function render(){
       <td class="num ${ui.css}">${remaining(a.days)}<span class="sub">via ${a.via === 'contract' ? (a.kind === 'software' ? 'support' : 'contract') : (a.kind === 'software' ? 'licence' : 'warranty')}</span></td>
       <td><span class="status ${ui.css}">${ui.label}</span></td>
       <td class="actions stick-r">
-        <button class="small secondary" data-hist="${esc(a.id)}" title="History">⟲</button>
+        <button class="small secondary" data-hist="${esc(a.id)}" title="History" aria-label="History"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
         <button class="small secondary" data-edit="${esc(a.id)}">Edit</button>
         <button class="small danger" data-del="${esc(a.id)}">✕</button>
       </td></tr>`;
